@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Jogo de Damas</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    background: linear-gradient(135deg, #171717, #3a1f0f);
+    color: white;
+    font-family: Arial, sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 12px;
+}
+
+.jogo {
+    width: 100%;
+    max-width: 520px;
+    text-align: center;
+}
+
+h1 {
+    margin: 5px 0 10px;
+    font-size: 30px;
+}
+
+#vez {
+    font-size: 20px;
+    font-weight: bold;
+    margin-bottom: 8px;
+}
+
+#mensagem {
+    min-height: 28px;
+    font-size: 16px;
+    margin-bottom: 10px;
+}
+
+#tabuleiro {
+    width: 94vw;
+    max-width: 500px;
+    aspect-ratio: 1 / 1;
+    margin: auto;
+
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+
+    border: 5px solid #111;
+    border-radius: 8px;
+    overflow: hidden;
+
+    touch-action: manipulation;
+}
+
+.casa {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    aspect-ratio: 1 / 1;
+}
+
+.clara {
+    background: #f0d9b5;
+}
+
+.escura {
+    background: #8b4513;
+}
+
+.selecionada {
+    box-shadow: inset 0 0 0 5px #00ff66;
+}
+
+.possivel {
+    box-shadow: inset 0 0 0 5px #ffe600;
+}
+
+.captura {
+    box-shadow: inset 0 0 0 5px #ff3030;
+}
+
+.peca {
+    width: 76%;
+    height: 76%;
+    border-radius: 50%;
+    border: 3px solid #111;
+
+    box-shadow:
+        0 4px 7px rgba(0,0,0,0.6),
+        inset 0 3px 3px rgba(255,255,255,0.3);
+
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    cursor: pointer;
+}
+
+.branca {
+    background: white;
+}
+
+.preta {
+    background: #151515;
+}
+
+.dama {
+    color: #d4af37;
+    font-size: 24px;
+}
+
+button {
+    margin-top: 16px;
+    padding: 12px 22px;
+
+    border: none;
+    border-radius: 10px;
+
+    font-size: 17px;
+    font-weight: bold;
+
+    background: #f5c542;
+    color: #111;
+}
+</style>
+</head>
+
+<body>
+
+<div class="jogo">
+
+    <h1>♟️ JOGO DE DAMAS</h1>
+
+    <div id="vez">Vez das brancas ⚪</div>
+
+    <div id="mensagem">
+        Escolha uma peça.
+    </div>
+
+    <div id="tabuleiro"></div>
+
+    <button onclick="reiniciar()">
+        🔄 Nova partida
+    </button>
+
+</div>
+
+<script>
+
+const tabuleiroHTML =
+    document.getElementById("tabuleiro");
+
+const vezHTML =
+    document.getElementById("vez");
+
+const mensagemHTML =
+    document.getElementById("mensagem");
+
+let tabuleiro = [];
+
+let jogadorAtual = "branca";
+
+let selecionada = null;
+
+let vencedor = null;
+
+let capturaObrigatoria = false;
+
+
+/* =========================
+   CRIAR TABULEIRO
+========================= */
+
+function criarTabuleiro() {
+
+    tabuleiro = [];
+
+    for (let linha = 0; linha < 8; linha++) {
+
+        tabuleiro[linha] = [];
+
+        for (let coluna = 0; coluna < 8; coluna++) {
+
+            tabuleiro[linha][coluna] = null;
+        }
+    }
+
+    // Pretas
+
+    for (let linha = 0; linha < 3; linha++) {
+
+        for (let coluna = 0; coluna < 8; coluna++) {
+
+            if ((linha + coluna) % 2 !== 0) {
+
+                tabuleiro[linha][coluna] = {
+                    cor: "preta",
+                    dama: false
+                };
+            }
+        }
+    }
+
+    // Brancas
+
+    for (let linha = 5; linha < 8; linha++) {
+
+        for (let coluna = 0; coluna < 8; coluna++) {
+
+            if ((linha + coluna) % 2 !== 0) {
+
+                tabuleiro[linha][coluna] = {
+                    cor: "branca",
+                    dama: false
+                };
+            }
+        }
+    }
+}
+
+
+/* =========================
+   DESENHAR
+========================= */
+
+function desenhar() {
+
+    tabuleiroHTML.innerHTML = "";
+
+    for (let linha = 0; linha < 8; linha++) {
+
+        for (let coluna = 0; coluna < 8; coluna++) {
+
+            const casa = document.createElement("div");
+
+            casa.className =
+                (linha + coluna) % 2 === 0
+                ? "casa clara"
+                : "casa escura";
+
+
+            if (
+                selecionada &&
+                selecionada.linha === linha &&
+                selecionada.coluna === coluna
+            ) {
+
+                casa.classList.add("selecionada");
+            }
+
+
+            if (selecionada) {
+
+                const movimentos =
+                    movimentosDaPeca(
+                        selecionada.linha,
+                        selecionada.coluna
+                    );
+
+                const movimento =
+                    movimentos.find(m =>
+                        m.linha === linha &&
+                        m.coluna === coluna
+                    );
+
+                if (movimento) {
+
+                    casa.classList.add(
+                        movimento.captura
+                        ? "captura"
+                        : "possivel"
+                    );
+                }
+            }
+
+
+            const peca =
+                tabuleiro[linha][coluna];
+
+
+            if (peca) {
+
+                const elemento =
+                    document.createElement("div");
+
+                elemento.className =
+                    "peca " + peca.cor;
+
+
+                if (peca.dama) {
+
+                    elemento.classList.add("dama");
+
+                    elemento.textContent = "👑";
+                }
+
+
+                casa.appendChild(elemento);
+            }
+
+
+            casa.addEventListener(
+                "click",
+                () => clicarCasa(linha, coluna)
+            );
+
+
+            tabuleiroHTML.appendChild(casa);
+        }
+    }
+}
+
+
+/* =========================
+   CLICAR
+========================= */
+
+function clicarCasa(linha, coluna) {
+
+    if (vencedor) return;
+
+
+    const peca =
+        tabuleiro[linha][coluna];
+
+
+    // Selecionar peça
+
+    if (!selecionada) {
+
+        if (
+            peca &&
+            peca.cor === jogadorAtual
+        ) {
+
+            if (
+                capturaObrigatoria &&
+                !temCaptura(
+                    linha,
+                    coluna
+                )
+            ) {
+
+                mensagemHTML.textContent =
+                    "⚔️ Você precisa escolher uma peça que possa capturar.";
+
+                return;
+            }
+
+
+            selecionada = {
+                linha,
+                coluna
+            };
+
+            mensagemHTML.textContent =
+                "Escolha uma casa destacada.";
+
+            desenhar();
+        }
+
+        return;
+    }
+
+
+    // Escolher outra peça
+
+    if (
+        peca &&
+        peca.cor === jogadorAtual
+    ) {
+
+        if (
+            !capturaObrigatoria ||
+            temCaptura(linha, coluna)
+        ) {
+
+            selecionada = {
+                linha,
+                coluna
+            };
+
+            desenhar();
+        }
+
+        return;
+    }
+
+
+    const movimentos =
+        movimentosDaPeca(
+            selecionada.linha,
+            selecionada.coluna
+        );
+
+
+    const movimento =
+        movimentos.find(m =>
+            m.linha === linha &&
+            m.coluna === coluna
+        );
+
+
+    if (!movimento) {
+
+        mensagemHTML.textContent =
+            "⚠️ Movimento inválido.";
+
+        return;
+    }
+
+
+    moverPeca(
+        selecionada.linha,
+        selecionada.coluna,
+        linha,
+        coluna,
+        movimento
+    );
+}
+
+
+/* =========================
+   MOVIMENTOS
+========================= */
+
+function movimentosDaPeca(linha, coluna) {
+
+    const peca =
+        tabuleiro[linha][coluna];
+
+    if (!peca) return [];
+
+
+    if (peca.dama) {
+
+        return movimentosDama(
+            linha,
+            coluna
+        );
+    }
+
+
+    return movimentosNormal(
+        linha,
+        coluna
+    );
+}
+
+
+/* =========================
+   PEÇA NORMAL
+========================= */
+
+function movimentosNormal(linha, coluna) {
+
+    const peca =
+        tabuleiro[linha][coluna];
+
+    const movimentos = [];
+
+
+    let direcao;
+
+    if (peca.cor === "branca") {
+        direcao = -1;
+    } else {
+        direcao = 1;
+    }
+
+
+    // Movimento normal
+
+    for (const dc of [-1, 1]) {
+
+        const nl =
+            linha + direcao;
+
+        const nc =
+            coluna + dc;
+
+
+        if (
+            dentroDoTabuleiro(nl, nc) &&
+            tabuleiro[nl][nc] === null
+        ) {
+
+            movimentos.push({
+                linha: nl,
+                coluna: nc,
+                captura: null
+            });
+        }
+    }
+
+
+    // Capturas
+
+    for (const dc of [-1, 1]) {
+
+        const meioLinha =
+            linha + direcao;
+
+        const meioColuna =
+            coluna + dc;
+
+
+        const destinoLinha =
+            linha + direcao * 2;
+
+        const destinoColuna =
+            coluna + dc * 2;
+
+
+        if (
+            dentroDoTabuleiro(
+                destinoLinha,
+                destinoColuna
+            ) &&
+            dentroDoTabuleiro(
+                meioLinha,
+                meioColuna
+            )
+        ) {
+
+            const inimiga =
+                tabuleiro[meioLinha][meioColuna];
+
+
+            if (
+                inimiga &&
+                inimiga.cor !== peca.cor &&
+                tabuleiro[destinoLinha][destinoColuna] === null
+            ) {
+
+                movimentos.push({
+
+                    linha: destinoLinha,
+
+                    coluna: destinoColuna,
+
+                    captura: {
+                        linha: meioLinha,
+                        coluna: meioColuna
+                    }
+                });
+            }
+        }
+    }
+
+
+    return movimentos;
+}
+
+
+/* =========================
+   MOVIMENTOS DA DAMA
+========================= */
+
+function movimentosDama(linha, coluna) {
+
+    const peca =
+        tabuleiro[linha][coluna];
+
+    const movimentos = [];
+
+
+    const direcoes = [
+        [-1, -1],
+        [-1, 1],
+        [1, -1],
+        [1, 1]
+    ];
+
+
+    for (const [dl, dc] of direcoes) {
+
+        let nl = linha + dl;
+        let nc = coluna + dc;
+
+        let encontrouInimigo = false;
+
+        let posicaoInimigo = null;
+
+
+        while (
+            dentroDoTabuleiro(nl, nc)
+        ) {
+
+            const atual =
+                tabuleiro[nl][nc];
+
+
+            // Casa vazia
+
+            if (!atual) {
+
+                if (!encontrouInimigo) {
+
+                    movimentos.push({
+                        linha: nl,
+                        coluna: nc,
+                        captura: null
+                    });
+
+                } else {
+
+                    movimentos.push({
+                        linha: nl,
+                        coluna: nc,
+                        captura: posicaoInimigo
+                    });
+                }
+
+            }
+
+
+            // Encontrou peça
+
+            else {
+
+                if (atual.cor === peca.cor) {
+                    break;
+                }
+
+
+                if (encontrouInimigo) {
+                    break;
+                }
+
+
+                encontrouInimigo = true;
+
+                posicaoInimigo = {
+                    linha: nl,
+                    coluna: nc
+                };
+            }
+
+
+            nl += dl;
+            nc += dc;
+        }
+    }
+
+
+    return movimentos;
+}
+
+
+/* =========================
+   MOVER
+========================= */
+
+function moverPeca(
+    origemLinha,
+    origemColuna,
+    destinoLinha,
+    destinoColuna,
+    movimento
+) {
+
+    const peca =
+        tabuleiro[origemLinha][origemColuna];
+
+
+    tabuleiro[destinoLinha][destinoColuna] =
+        peca;
+
+    tabuleiro[origemLinha][origemColuna] =
+        null;
+
+
+    // Captura
+
+    if (movimento.captura) {
+
+        tabuleiro[
+            movimento.captura.linha
+        ][
+            movimento.captura.coluna
+        ] = null;
+    }
+
+
+    // Virar dama
+
+    if (
+        peca.cor === "branca" &&
+        destinoLinha === 0
+    ) {
+
+        peca.dama = true;
+
+        mensagemHTML.textContent =
+            "👑 A peça branca virou dama!";
+    }
+
+
+    if (
+        peca.cor === "preta" &&
+        destinoLinha === 7
+    ) {
+
+        peca.dama = true;
+
+        mensagemHTML.textContent =
+            "👑 A peça preta virou dama!";
+    }
+
+
+    // Captura múltipla
+
+    if (movimento.captura) {
+
+        const novasCapturas =
+            movimentosDaPeca(
+                destinoLinha,
+                destinoColuna
+            ).filter(m => m.captura);
+
+
+        if (novasCapturas.length > 0) {
+
+            selecionada = {
+                linha: destinoLinha,
+                coluna: destinoColuna
+            };
+
+            capturaObrigatoria = true;
+
+            mensagemHTML.textContent =
+                "🔥 Você pode capturar novamente!";
+
+            desenhar();
+
+            return;
+        }
+    }
+
+
+    selecionada = null;
+
+    capturaObrigatoria = false;
+
+
+    // Verificar vitória
+
+    if (verificarVitoria()) {
+
+        desenhar();
+
+        return;
+    }
+
+
+    trocarJogador();
+
+    desenhar();
+}
+
+
+/* =========================
+   CAPTURA OBRIGATÓRIA
+========================= */
+
+function jogadorTemCaptura() {
+
+    for (let linha = 0; linha < 8; linha++) {
+
+        for (let coluna = 0; coluna < 8; coluna++) {
+
+            const peca =
+                tabuleiro[linha][coluna];
+
+
+            if (
+                peca &&
+                peca.cor === jogadorAtual
+            ) {
+
+                if (
+                    temCaptura(
+                        linha,
+                        coluna
+                    )
+                ) {
+
+                    return true;
+                }
+            }
+        }
+    }
+
+
+    return false;
+}
+
+
+/* =========================
+   TEM CAPTURA?
+========================= */
+
+function temCaptura(linha, coluna) {
+
+    return movimentosDaPeca(
+        linha,
+        coluna
+    ).some(m => m.captura);
+}
+
+
+/* =========================
+   TROCAR JOGADOR
+========================= */
+
+function trocarJogador() {
+
+    if (jogadorAtual === "branca") {
+
+        jogadorAtual = "preta";
+
+        vezHTML.textContent =
+            "Vez das pretas ⚫";
+
+    } else {
+
+        jogadorAtual = "branca";
+
+        vezHTML.textContent =
+            "Vez das brancas ⚪";
+    }
+
+
+    capturaObrigatoria =
+        jogadorTemCaptura();
+
+
+    if (capturaObrigatoria) {
+
+        mensagemHTML.textContent =
+            "⚔️ Há uma captura obrigatória!";
+    } else {
+
+        mensagemHTML.textContent =
+            "Escolha uma peça.";
+    }
+}
+
+
+/* =========================
+   VITÓRIA
+========================= */
+
+function verificarVitoria() {
+
+    let brancas = 0;
+    let pretas = 0;
+
+
+    for (let linha = 0; linha < 8; linha++) {
+
+        for (let coluna = 0; coluna < 8; coluna++) {
+
+            const peca =
+                tabuleiro[linha][coluna];
+
+
+            if (!peca) continue;
+
+
+            if (peca.cor === "branca") {
+                brancas++;
+            }
+
+
+            if (peca.cor === "preta") {
+                pretas++;
+            }
+        }
+    }
+
+
+    if (brancas === 0) {
+
+        vencedor = "preta";
+
+        vezHTML.textContent =
+            "🏆 PRETAS VENCERAM!";
+
+        mensagemHTML.textContent =
+            "As pretas ganharam! ⚫";
+
+        return true;
+    }
+
+
+    if (pretas === 0) {
+
+        vencedor = "branca";
+
+        vezHTML.textContent =
+            "🏆 BRANCAS VENCERAM!";
+
+        mensagemHTML.textContent =
+            "As brancas ganharam! ⚪";
+
+        return true;
+    }
+
+
+    return false;
+}
+
+
+/* =========================
+   LIMITES
+========================= */
+
+function dentroDoTabuleiro(linha, coluna) {
+
+    return (
+        linha >= 0 &&
+        linha < 8 &&
+        coluna >= 0 &&
+        coluna < 8
+    );
+}
+
+
+/* =========================
+   REINICIAR
+========================= */
+
+function reiniciar() {
+
+    jogadorAtual = "branca";
+
+    selecionada = null;
+
+    vencedor = null;
+
+    capturaObrigatoria = false;
+
+    vezHTML.textContent =
+        "Vez das brancas ⚪";
+
+    mensagemHTML.textContent =
+        "Escolha uma peça.";
+
+    criarTabuleiro();
+
+    desenhar();
+}
+
+
+/* =========================
+   COMEÇAR
+========================= */
+
+criarTabuleiro();
+
+desenhar();
+
+</script>
+
+</body>
+</html>
